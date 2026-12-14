@@ -94,8 +94,15 @@ export async function plantAndRecord({ browser, site, api, email, password, cana
   }
 
   log('opening password health (runs the breach check)…')
+  // Wait for the health scan to reach the breach service rather than a fixed pause — on a
+  // real deployment the page can take longer than a local one. Not finding it is not fatal:
+  // the breach check then reports "skipped", never "passed".
+  const lookup = page
+    .waitForRequest((r) => /api\.pwnedpasswords\.com\/range\/|\/vault\/hibp\//.test(r.url()), { timeout: 20000 })
+    .catch(() => null)
   await page.goto(new URL('/vault/security', site).href, { waitUntil: 'networkidle2' })
-  await sleep(4000)
+  if (!(await lookup)) log('no breach lookup seen within 20 s')
+  await sleep(3000)
   log('back to the vault list (loads website icons)…')
   await page.goto(new URL('/vault', site).href, { waitUntil: 'networkidle2' })
   await sleep(4000)
@@ -127,7 +134,8 @@ export async function tryDowngrade({ browser, site, email, password, scenario, l
   await page.setRequestInterception(true)
   page.on('request', (req) => {
     if (!/\/auth\/prelogin$/.test(req.url().split('?')[0])) return req.continue()
-    const origin = new URL(site).origin
+    // Answer for whatever origin the page really runs on (a site may redirect, e.g. to www.).
+    const origin = req.headers().origin ?? new URL(site).origin
     const cors = {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Credentials': 'true',

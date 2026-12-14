@@ -30,7 +30,8 @@ const flag = (name) => args.includes(`--${name}`)
 const log = (msg) => console.log(`  · ${msg}`)
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-const site = arg('site', 'https://lisavault.com')
+const requestedSite = arg('site', 'https://lisavault.com')
+let site = requestedSite
 const api = arg('api', 'https://trakkzy.com/api/v1/bitsaver/')
 const out = arg('out', 'proof-results')
 const email = process.env.LV_PROOF_EMAIL
@@ -59,7 +60,7 @@ async function main() {
   }
   const local = /^http:\/\/(localhost|127\.0\.0\.1)/.test(api)
   if (/:3088\//.test(api)) {
-    console.error('Refusing: :3088 is LisaVault's internal development server. Use the live site or your own local copy.')
+    console.error("Refusing: :3088 is LisaVault's internal development server. Use the live site or your own local copy.")
     process.exit(2)
   }
   console.log(`\nLisaVault Proof ${pkg.version}`)
@@ -69,6 +70,11 @@ async function main() {
     console.error('\n  Not a local server. Re-run with --yes once you are sure this is a TEST account.')
     process.exit(2)
   }
+
+  // Follow redirects once (lisavault.com → www.lisavault.com) so "our own site" means the
+  // address the vault really runs on; otherwise LisaVault's own host looks like a third party.
+  site = await fetch(requestedSite, { redirect: 'follow' }).then((r) => new URL(r.url).origin).catch(() => requestedSite)
+  if (site !== new URL(requestedSite).origin) console.log(`  site redirects to ${site} — checking that`)
 
   const browser = await puppeteer.launch({
     executablePath: findChrome(),
@@ -102,6 +108,7 @@ async function main() {
     commit: process.env.GITHUB_SHA ?? null,
     finishedAt: new Date().toISOString(),
     site,
+    requestedSite,
     api,
     browser: browserVersion,
     account: maskEmail(email),
