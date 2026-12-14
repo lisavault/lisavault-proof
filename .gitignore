@@ -1,0 +1,4 @@
+node_modules/
+proof-results/
+# internal notes for the LisaVault team, not part of the public tool
+CLAUDE.md

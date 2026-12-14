@@ -1,0 +1,43 @@
+# Runs Proof against the live site on a schedule, on GitHub's servers, so the log and
+# report are public and cannot be edited afterwards.
+#
+# Needs two repository secrets for a DEDICATED test account (no two-step sign-in):
+#   LV_PROOF_EMAIL, LV_PROOF_PASSWORD
+# Each run adds two test items to that account and deletes them at the end.
+name: LisaVault Proof
+
+on:
+  schedule:
+    - cron: '30 3 * * *' # daily, 09:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx puppeteer browsers install chrome
+      - name: Unit tests (the checker itself)
+        run: npm test
+      - name: Check the live site
+        env:
+          LV_PROOF_EMAIL: ${{ secrets.LV_PROOF_EMAIL }}
+          LV_PROOF_PASSWORD: ${{ secrets.LV_PROOF_PASSWORD }}
+        run: node src/cli.mjs --yes --out proof-results
+      - name: Publish the report on the run page
+        if: always()
+        run: cat proof-results/proof-*.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proof-report
+          path: proof-results/
+          retention-days: 90

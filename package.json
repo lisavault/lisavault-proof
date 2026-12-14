@@ -1,0 +1,29 @@
+{
+  "name": "lisavault-proof",
+  "version": "0.1.0",
+  "description": "Checks LisaVault's security claims from the outside: drives the real web app in a real browser and records every request it makes.",
+  "type": "module",
+  "bin": {
+    "lisavault-proof": "src/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test src/*.test.mjs",
+    "proof": "node src/cli.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "puppeteer-core": "^26.0.0"
+  },
+  "license": "MIT",
+  "keywords": [
+    "lisavault",
+    "password-manager",
+    "zero-knowledge",
+    "security",
+    "verification",
+    "puppeteer"
+  ],
+  "homepage": "https://lisavault.com"
+}
